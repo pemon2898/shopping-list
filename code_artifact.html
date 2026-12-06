@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="買い物リスト" />
+  <link rel="apple-touch-icon" href="IMG_5885.jpg" />
+  <link rel="icon" type="image/jpeg" href="IMG_5885.jpg" />
+  <title>買い物リスト</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="bg-pink-50/40 text-slate-800 min-h-screen pb-24">
+  <!-- Header -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-pink-100">
+    <div class="max-w-3xl mx-auto px-4 py-3">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <img src="IMG_5885.jpg" alt="買い物リスト" class="w-11 h-11 rounded-xl object-cover shadow-sm border border-pink-100" />
+          <div>
+            <h1 class="text-lg font-bold text-slate-900 leading-tight">買い物リスト</h1>
+            <p id="header-summary" class="text-xs text-slate-500">読み込み中...</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button id="btn-sync" type="button" title="最新データに更新" class="min-w-[44px] min-h-[44px] px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 text-base transition flex items-center justify-center">
+            🔄
+          </button>
+          <button id="btn-settings" type="button" title="API URL設定" class="min-w-[44px] min-h-[44px] px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 text-base transition flex items-center justify-center">
+            ⚙️
+          </button>
+          <button id="btn-open-add" type="button" class="min-h-[44px] inline-flex items-center gap-1 px-3.5 rounded-xl bg-pink-500 hover:bg-pink-600 active:scale-95 text-white text-sm font-semibold shadow-sm transition">
+            <span>＋</span>
+            <span>新規</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Search & View Mode -->
+      <div class="mt-3 flex flex-col sm:flex-row gap-2">
+        <div class="relative flex-1">
+          <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-base">🔍</span>
+          <input id="search-input" type="text" placeholder="商品名・店舗名で検索..." class="w-full min-h-[44px] pl-10 pr-10 py-2 text-base bg-slate-100 border border-transparent focus:bg-white focus:border-pink-400 rounded-xl outline-none transition" />
+          <button id="btn-clear-search" type="button" class="hidden absolute right-2 top-1/2 -translate-y-1/2 min-w-[36px] min-h-[36px] text-slate-400 hover:text-slate-600 text-base">✕</button>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <div class="inline-flex rounded-xl bg-slate-100 p-1 text-sm font-medium">
+            <button id="filter-tobuy" type="button" class="min-h-[36px] px-3 py-1.5 rounded-lg transition">買うもの</button>
+            <button id="filter-all" type="button" class="min-h-[36px] px-3 py-1.5 rounded-lg transition">すべて</button>
+            <button id="filter-done" type="button" class="min-h-[36px] px-3 py-1.5 rounded-lg transition">購入済</button>
+          </div>
+          <button id="btn-toggle-group" type="button" class="min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-sm font-medium text-slate-700 whitespace-nowrap transition">
+            店舗別
+          </button>
+        </div>
+      </div>
+
+      <!-- Store Chips -->
+      <div id="store-chips" class="mt-2.5 flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5"></div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-3xl mx-auto px-4 pt-4">
+    <!-- Quick Add & Duplicate Check Card -->
+    <section id="add-panel" class="hidden mb-4 bg-white rounded-2xl border border-pink-200 shadow-sm p-4">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-base font-bold text-slate-900 flex items-center gap-1.5">
+          <span>📝</span>
+          <span>新規商品登録（重複チェック付き）</span>
+        </h2>
+        <button id="btn-close-add" type="button" class="min-h-[40px] text-slate-400 hover:text-slate-600 text-sm px-3 py-1 rounded-lg">閉じる</button>
+      </div>
+      <form id="add-form" class="space-y-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="new-item-name" class="block text-sm font-medium text-slate-600 mb-1">商品名</label>
+            <input id="new-item-name" type="text" required placeholder="例：トイレのファブリーズ" class="w-full min-h-[44px] px-3.5 py-2 text-base border border-slate-200 rounded-xl focus:border-pink-400 outline-none" />
+          </div>
+          <div>
+            <label for="new-item-store" class="block text-sm font-medium text-slate-600 mb-1">購入場所</label>
+            <div class="flex gap-1.5">
+              <select id="new-item-store" class="flex-1 min-h-[44px] px-3 py-2 text-base border border-slate-200 rounded-xl focus:border-pink-400 outline-none bg-white"></select>
+              <input id="new-item-store-custom" type="text" placeholder="新しい店舗名" class="hidden flex-1 min-h-[44px] px-3 py-2 text-base border border-slate-200 rounded-xl focus:border-pink-400 outline-none" />
+            </div>
+          </div>
+        </div>
+
+        <div id="dup-status-box" class="rounded-xl px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 text-slate-600 flex flex-wrap items-center justify-between gap-2">
+          <span id="dup-status-text">商品名を入力すると重複チェックを行います</span>
+          <button id="btn-restore-dup" type="button" class="hidden min-h-[36px] px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-medium text-sm transition">
+            買うものに戻す
+          </button>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 pt-1">
+          <label class="inline-flex items-center gap-2.5 text-sm text-slate-700 cursor-pointer min-h-[44px]">
+            <input id="new-item-tobuy" type="checkbox" checked class="w-5 h-5 rounded text-pink-500 focus:ring-pink-400" />
+            <span>すぐに「買うもの」に追加</span>
+          </label>
+          <button id="btn-submit-add" type="submit" class="min-h-[44px] px-5 py-2 rounded-xl bg-pink-500 hover:bg-pink-600 disabled:opacity-40 text-white text-base font-semibold transition">
+            登録する
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Loading Skeleton -->
+    <div id="loading-state" class="text-center py-12 px-4 bg-white rounded-2xl border border-pink-100">
+      <div class="text-3xl mb-2 animate-pulse">⏳</div>
+      <p class="text-base font-medium text-slate-600">スプレッドシートと同期中...</p>
+    </div>
+
+    <!-- Error State -->
+    <div id="error-state" class="hidden text-center py-8 px-4 bg-rose-50 rounded-2xl border border-rose-200 space-y-3">
+      <div class="text-3xl">⚠️</div>
+      <p class="text-base font-bold text-rose-800">スプレッドシートに接続できませんでした</p>
+      <p id="error-detail" class="text-sm text-rose-700 break-words"></p>
+      <p class="text-xs text-rose-600">Apps Scriptのデプロイ設定で「アクセスできるユーザー：全員」になっているか、右上の⚙️からURLをご確認ください。</p>
+      <button id="btn-retry" type="button" class="min-h-[44px] px-5 py-2 rounded-xl bg-rose-600 text-white text-sm font-semibold">再読み込み</button>
+    </div>
+
+    <!-- List Container -->
+    <div id="list-container" class="space-y-4"></div>
+
+    <!-- Empty State -->
+    <div id="empty-state" class="hidden text-center py-12 px-4 bg-white rounded-2xl border border-pink-100">
+      <div class="text-3xl mb-2">🛍️</div>
+      <p class="text-base font-semibold text-slate-700">該当する商品がありません</p>
+      <p class="text-sm text-slate-500 mt-1">検索条件や店舗フィルターを変更してみてください。</p>
+    </div>
+  </main>
+
+  <!-- Edit Item Modal -->
+  <div id="edit-modal" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-bold text-slate-900">商品を編集</h3>
+        <button id="btn-close-edit" type="button" class="min-w-[44px] min-h-[44px] text-slate-400 hover:text-slate-600 text-lg">✕</button>
+      </div>
+      <form id="edit-form" class="space-y-3">
+        <input type="hidden" id="edit-item-row" />
+        <div>
+          <label for="edit-item-name" class="block text-sm font-medium text-slate-600 mb-1">商品名</label>
+          <input id="edit-item-name" type="text" required class="w-full min-h-[44px] px-3.5 py-2 text-base border border-slate-200 rounded-xl focus:border-pink-400 outline-none" />
+        </div>
+        <div>
+          <label for="edit-item-store" class="block text-sm font-medium text-slate-600 mb-1">購入場所</label>
+          <select id="edit-item-store" class="w-full min-h-[44px] px-3 py-2 text-base border border-slate-200 rounded-xl focus:border-pink-400 outline-none bg-white"></select>
+        </div>
+        <div class="flex items-center justify-between pt-3 border-t border-slate-100">
+          <button id="btn-delete-item" type="button" class="min-h-[44px] px-3.5 py-2 rounded-xl text-rose-600 hover:bg-rose-50 text-sm font-semibold transition">
+            削除する
+          </button>
+          <div class="flex gap-2">
+            <button id="btn-cancel-edit" type="button" class="min-h-[44px] px-4 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-sm font-semibold transition">
+              キャンセル
+            </button>
+            <button id="btn-save-edit" type="submit" class="min-h-[44px] px-5 py-2 rounded-xl bg-pink-500 hover:bg-pink-600 text-white text-sm font-semibold transition">
+              保存する
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settings-modal" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-bold text-slate-900">連携設定</h3>
+        <button id="btn-close-settings" type="button" class="min-w-[44px] min-h-[44px] text-slate-400 hover:text-slate-600 text-lg">✕</button>
+      </div>
+      <p class="text-sm text-slate-600">Google Apps Script のウェブアプリURL（`/exec` で終わるURL）を設定します。</p>
+      <form id="settings-form" class="space-y-3">
+        <input id="gas-url-input" type="url" required class="w-full min-h-[44px] px-3 py-2 text-sm border border-slate-200 rounded-xl focus:border-pink-400 outline-none" />
+        <div class="flex justify-end gap-2">
+          <button id="btn-cancel-settings" type="button" class="min-h-[44px] px-4 py-2 rounded-xl border border-slate-200 text-slate-600 text-sm font-semibold">キャンセル</button>
+          <button type="submit" class="min-h-[44px] px-5 py-2 rounded-xl bg-pink-500 text-white text-sm font-semibold">保存して再読込</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-sm font-medium px-4 py-3 rounded-full shadow-lg whitespace-nowrap">
+    <span id="toast-text"></span>
+  </div>
+
+  <script>
+    const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbxj_pfCUK1k0te3D8zf04VYR8wZ3qoI56P_hEik6lpGtfxTyftvV51ph99oBkHy5wff/exec';
+    const URL_STORAGE_KEY = 'shopping_list_gas_url_v1';
+
+    const STORE_COLORS = {
+      'OKホーム＆ガーデン': 'bg-orange-100 text-orange-800 border-orange-200',
+      'サンドラッグ': 'bg-sky-100 text-sky-800 border-sky-200',
+      'ダイソー': 'bg-pink-100 text-pink-800 border-pink-200',
+      'マツモトキヨシ': 'bg-amber-100 text-amber-900 border-amber-200',
+      'エレナ': 'bg-emerald-100 text-emerald-800 border-emerald-200'
+    };
+
+    let state = {
+      items: [],
+      statusFilter: 'tobuy',
+      storeFilter: 'すべて',
+      searchQuery: '',
+      groupByStore: true,
+      loading: true,
+      error: null
+    };
+
+    let toastTimer = null;
+
+    function getGasUrl() {
+      try {
+        return localStorage.getItem(URL_STORAGE_KEY) || DEFAULT_GAS_URL;
+      } catch (e) {
+        return DEFAULT_GAS_URL;
+      }
+    }
+
+    function saveGasUrl(url) {
+      try {
+        localStorage.setItem(URL_STORAGE_KEY, url);
+      } catch (e) {}
+    }
+
+    function normalizeText(str) {
+      return (str || '')
+        .toString()
+        .trim()
+        .toLowerCase()
+        .replace(/[Ａ-Ｚａ-ｚ０-９]/g, s => String.fromCharCode(s.charCodeAt(0) - 0xFEE0))
+        .replace(/[\s　]+/g, '');
+    }
+
+    function escapeHtml(str) {
+      return (str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function getStores() {
+      const set = new Set(['OKホーム＆ガーデン', 'エレナ', 'サンドラッグ', 'ダイソー', 'マツモトキヨシ']);
+      state.items.forEach(it => { if (it.store) set.add(it.store); });
+      return Array.from(set);
+    }
+
+    function getStoreBadgeClass(store) {
+      return STORE_COLORS[store] || 'bg-slate-100 text-slate-700 border-slate-200';
+    }
+
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-text').textContent = message;
+      toast.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.add('hidden'), 2600);
+    }
+
+    async function callGasPost(payload) {
+      const res = await fetch(getGasUrl(), {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return await res.json();
+    }
+
+    async function fetchFromSheet() {
+      state.loading = true;
+      state.error = null;
+      renderAll();
+      try {
+        const res = await fetch(getGasUrl() + '?action=getItems&t=' + Date.now());
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || 'データ取得エラー');
+        state.items = data.items || [];
+        state.loading = false;
+        renderAll();
+      } catch (err) {
+        state.loading = false;
+        state.error = err.message;
+        renderAll();
+      }
+    }
+
+    function renderHeader() {
+      const toBuyCount = state.items.filter(i => !i.checked).length;
+      const doneCount = state.items.filter(i => i.checked).length;
+      document.getElementById('header-summary').textContent = state.loading
+        ? 'スプレッドシートを読み込み中...'
+        : `買うもの ${toBuyCount}件 / 購入済 ${doneCount}件（全${state.items.length}件）`;
+
+      const filterBtns = {
+        tobuy: document.getElementById('filter-tobuy'),
+        all: document.getElementById('filter-all'),
+        done: document.getElementById('filter-done')
+      };
+      Object.entries(filterBtns).forEach(([key, btn]) => {
+        btn.className = state.statusFilter === key
+          ? 'min-h-[36px] px-3 py-1.5 rounded-lg bg-white text-pink-600 font-semibold shadow-xs transition'
+          : 'min-h-[36px] px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition';
+      });
+
+      const groupBtn = document.getElementById('btn-toggle-group');
+      if (state.groupByStore) {
+        groupBtn.className = 'min-h-[44px] px-3 py-2 rounded-xl border border-pink-200 bg-pink-50 text-sm font-semibold text-pink-700 whitespace-nowrap transition';
+        groupBtn.textContent = '店舗別 ✓';
+      } else {
+        groupBtn.className = 'min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-sm font-medium text-slate-700 whitespace-nowrap transition';
+        groupBtn.textContent = '店舗別';
+      }
+    }
+
+    function renderStoreChips() {
+      const container = document.getElementById('store-chips');
+      const stores = ['すべて', ...getStores()];
+      const countMap = {};
+      state.items.forEach(item => {
+        if (state.statusFilter === 'tobuy' && item.checked) return;
+        if (state.statusFilter === 'done' && !item.checked) return;
+        countMap[item.store] = (countMap[item.store] || 0) + 1;
+      });
+      const totalRelevant = Object.values(countMap).reduce((a, b) => a + b, 0);
+
+      container.innerHTML = stores.map(store => {
+        const count = store === 'すべて' ? totalRelevant : (countMap[store] || 0);
+        const active = state.storeFilter === store;
+        const cls = active
+          ? 'bg-pink-600 text-white border-pink-600'
+          : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100';
+        return `<button type="button" data-store="${escapeHtml(store)}" class="store-chip shrink-0 min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border text-sm font-medium transition ${cls}">
+          <span>${escapeHtml(store)}</span>
+          <span class="px-1.5 py-0.5 rounded-full text-xs ${active ? 'bg-white/25 text-white' : 'bg-slate-100 text-slate-500'}">${count}</span>
+        </button>`;
+      }).join('');
+    }
+
+    function getFilteredItems() {
+      const q = normalizeText(state.searchQuery);
+      return state.items.filter(item => {
+        if (state.statusFilter === 'tobuy' && item.checked) return false;
+        if (state.statusFilter === 'done' && !item.checked) return false;
+        if (state.storeFilter !== 'すべて' && item.store !== state.storeFilter) return false;
+        if (q) {
+          const hay = normalizeText(item.name + ' ' + item.store);
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function renderItemRow(item, hideStoreBadge = false) {
+      const checkedCls = item.checked ? 'bg-slate-50/70' : 'bg-white';
+      const textCls = item.checked ? 'line-through text-slate-400' : 'text-slate-900 font-medium';
+      const boxCls = item.checked
+        ? 'bg-pink-500 border-pink-500 text-white'
+        : 'bg-white border-slate-300 hover:border-pink-400';
+      return `
+        <div class="flex items-center gap-3 px-4 py-3 ${checkedCls} hover:bg-pink-50/30 transition">
+          <button type="button" data-action="toggle" data-row="${item.row}" aria-label="チェック切替" class="w-11 h-11 -ml-1.5 flex items-center justify-center shrink-0">
+            <span class="w-7 h-7 rounded-lg border-2 flex items-center justify-center transition ${boxCls}">
+              ${item.checked ? '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>' : ''}
+            </span>
+          </button>
+          <div class="flex-1 min-w-0 cursor-pointer py-1" data-action="toggle" data-row="${item.row}">
+            <div class="text-base leading-snug break-words ${textCls}">${escapeHtml(item.name)}</div>
+            ${!hideStoreBadge ? `<span class="inline-block mt-1 px-2.5 py-0.5 rounded-md border text-xs font-medium ${getStoreBadgeClass(item.store)}">${escapeHtml(item.store)}</span>` : ''}
+          </div>
+          <button type="button" data-action="edit" data-row="${item.row}" aria-label="編集" class="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition shrink-0">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.863 4.487z" />
+            </svg>
+          </button>
+        </div>
+      `;
+    }
+
+    function renderList() {
+      const loadingEl = document.getElementById('loading-state');
+      const errorEl = document.getElementById('error-state');
+      const container = document.getElementById('list-container');
+      const emptyState = document.getElementById('empty-state');
+
+      if (state.loading) {
+        loadingEl.classList.remove('hidden');
+        errorEl.classList.add('hidden');
+        container.innerHTML = '';
+        emptyState.classList.add('hidden');
+        return;
+      }
+      loadingEl.classList.add('hidden');
+
+      if (state.error) {
+        errorEl.classList.remove('hidden');
+        document.getElementById('error-detail').textContent = state.error;
+        container.innerHTML = '';
+        emptyState.classList.add('hidden');
+        return;
+      }
+      errorEl.classList.add('hidden');
+
+      const filtered = getFilteredItems();
+      if (filtered.length === 0) {
+        container.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        return;
+      }
+      emptyState.classList.add('hidden');
+
+      if (state.groupByStore && state.storeFilter === 'すべて') {
+        const groups = {};
+        filtered.forEach(item => {
+          if (!groups[item.store]) groups[item.store] = [];
+          groups[item.store].push(item);
+        });
+        container.innerHTML = Object.entries(groups).map(([store, items]) => {
+          const toBuyInStore = items.filter(i => !i.checked).length;
+          return `
+            <section class="bg-white rounded-2xl border border-pink-100 overflow-hidden shadow-xs">
+              <div class="px-4 py-3 bg-pink-50/50 border-b border-pink-100 flex items-center justify-between">
+                <span class="px-3 py-1 rounded-lg border text-sm font-semibold ${getStoreBadgeClass(store)}">${escapeHtml(store)}</span>
+                <span class="text-sm font-medium text-slate-500">${state.statusFilter === 'all' ? `未購入 ${toBuyInStore} / 全${items.length}件` : `${items.length}件`}</span>
+              </div>
+              <div class="divide-y divide-slate-100">
+                ${items.map(it => renderItemRow(it, true)).join('')}
+              </div>
+            </section>
+          `;
+        }).join('');
+      } else {
+        container.innerHTML = `
+          <section class="bg-white rounded-2xl border border-pink-100 overflow-hidden shadow-xs divide-y divide-slate-100">
+            ${filtered.map(it => renderItemRow(it, false)).join('')}
+          </section>
+        `;
+      }
+    }
+
+    function populateStoreSelects() {
+      const stores = getStores();
+      const addSelect = document.getElementById('new-item-store');
+      const editSelect = document.getElementById('edit-item-store');
+      const currentAdd = addSelect.value;
+
+      addSelect.innerHTML = stores.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('') +
+        `<option value="__custom__">＋ 新しい店舗を入力...</option>`;
+      if (currentAdd && stores.includes(currentAdd)) addSelect.value = currentAdd;
+
+      editSelect.innerHTML = stores.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
+    }
+
+    function checkDuplicate() {
+      const input = document.getElementById('new-item-name').value;
+      const box = document.getElementById('dup-status-box');
+      const text = document.getElementById('dup-status-text');
+      const restoreBtn = document.getElementById('btn-restore-dup');
+      const submitBtn = document.getElementById('btn-submit-add');
+
+      const norm = normalizeText(input);
+      restoreBtn.classList.add('hidden');
+      restoreBtn.dataset.row = '';
+
+      if (!norm) {
+        box.className = 'rounded-xl px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 text-slate-600 flex flex-wrap items-center justify-between gap-2';
+        text.textContent = '商品名を入力すると重複チェックを行います';
+        submitBtn.disabled = false;
+        return;
+      }
+
+      const exact = state.items.find(i => normalizeText(i.name) === norm);
+      if (exact) {
+        box.className = 'rounded-xl px-3.5 py-2.5 text-sm bg-amber-50 border border-amber-200 text-amber-900 flex flex-wrap items-center justify-between gap-2';
+        text.textContent = `⚠️ 「${exact.name}」（${exact.store}）は登録済みです（${exact.checked ? '購入済' : '買うもの'}）`;
+        if (exact.checked) {
+          restoreBtn.classList.remove('hidden');
+          restoreBtn.dataset.row = String(exact.row);
+        }
+        submitBtn.disabled = true;
+        return;
+      }
+
+      const partial = state.items.filter(i => {
+        const n = normalizeText(i.name);
+        return n.includes(norm) || norm.includes(n);
+      });
+      if (partial.length > 0) {
+        box.className = 'rounded-xl px-3.5 py-2.5 text-sm bg-sky-50 border border-sky-200 text-sky-900 flex flex-wrap items-center justify-between gap-2';
+        text.textContent = `✅ 登録可能（類似: ${partial.slice(0, 2).map(p => p.name).join('、')}）`;
+      } else {
+        box.className = 'rounded-xl px-3.5 py-2.5 text-sm bg-emerald-50 border border-emerald-200 text-emerald-800 flex flex-wrap items-center justify-between gap-2';
+        text.textContent = '✅ 登録可能';
+      }
+      submitBtn.disabled = false;
+    }
+
+    function renderAll() {
+      renderHeader();
+      renderStoreChips();
+      renderList();
+      populateStoreSelects();
+    }
+
+    // Event Listeners
+    document.getElementById('btn-sync').addEventListener('click', () => {
+      fetchFromSheet();
+      showToast('スプレッドシートと同期しました');
+    });
+    document.getElementById('btn-retry').addEventListener('click', fetchFromSheet);
+
+    document.getElementById('search-input').addEventListener('input', e => {
+      state.searchQuery = e.target.value;
+      document.getElementById('btn-clear-search').classList.toggle('hidden', !state.searchQuery);
+      renderList();
+    });
+
+    document.getElementById('btn-clear-search').addEventListener('click', () => {
+      state.searchQuery = '';
+      document.getElementById('search-input').value = '';
+      document.getElementById('btn-clear-search').classList.add('hidden');
+      renderList();
+    });
+
+    document.getElementById('filter-tobuy').addEventListener('click', () => { state.statusFilter = 'tobuy'; renderAll(); });
+    document.getElementById('filter-all').addEventListener('click', () => { state.statusFilter = 'all'; renderAll(); });
+    document.getElementById('filter-done').addEventListener('click', () => { state.statusFilter = 'done'; renderAll(); });
+    document.getElementById('btn-toggle-group').addEventListener('click', () => { state.groupByStore = !state.groupByStore; renderAll(); });
+
+    document.getElementById('store-chips').addEventListener('click', e => {
+      const btn = e.target.closest('.store-chip');
+      if (!btn) return;
+      state.storeFilter = btn.dataset.store;
+      renderAll();
+    });
+
+    document.getElementById('list-container').addEventListener('click', async e => {
+      const target = e.target.closest('[data-action]');
+      if (!target) return;
+      const action = target.dataset.action;
+      const row = Number(target.dataset.row);
+      const item = state.items.find(i => i.row === row);
+      if (!item) return;
+
+      if (action === 'toggle') {
+        const nextChecked = !item.checked;
+        item.checked = nextChecked;
+        renderAll();
+        showToast(nextChecked ? `「${item.name}」を購入済みにしました` : `「${item.name}」を買うものに戻しました`);
+        try {
+          const res = await callGasPost({ action: 'toggle', row, checked: nextChecked });
+          if (!res.ok) throw new Error(res.error);
+        } catch (err) {
+          item.checked = !nextChecked;
+          renderAll();
+          showToast('更新に失敗しました: ' + err.message);
+        }
+      } else if (action === 'edit') {
+        document.getElementById('edit-item-row').value = String(item.row);
+        document.getElementById('edit-item-name').value = item.name;
+        document.getElementById('edit-item-store').value = item.store;
+        document.getElementById('edit-modal').classList.remove('hidden');
+      }
+    });
+
+    document.getElementById('btn-open-add').addEventListener('click', () => {
+      const panel = document.getElementById('add-panel');
+      panel.classList.toggle('hidden');
+      if (!panel.classList.contains('hidden')) {
+        document.getElementById('new-item-name').focus();
+        checkDuplicate();
+      }
+    });
+    document.getElementById('btn-close-add').addEventListener('click', () => {
+      document.getElementById('add-panel').classList.add('hidden');
+    });
+
+    document.getElementById('new-item-name').addEventListener('input', checkDuplicate);
+    document.getElementById('new-item-store').addEventListener('change', e => {
+      const custom = document.getElementById('new-item-store-custom');
+      if (e.target.value === '__custom__') {
+        custom.classList.remove('hidden');
+        custom.required = true;
+        custom.focus();
+      } else {
+        custom.classList.add('hidden');
+        custom.required = false;
+      }
+    });
+
+    document.getElementById('btn-restore-dup').addEventListener('click', async e => {
+      const row = Number(e.target.dataset.row);
+      const item = state.items.find(i => i.row === row);
+      if (!item) return;
+      item.checked = false;
+      document.getElementById('new-item-name').value = '';
+      checkDuplicate();
+      renderAll();
+      showToast(`「${item.name}」を買うものに戻しました`);
+      try {
+        await callGasPost({ action: 'toggle', row, checked: false });
+      } catch (err) {
+        fetchFromSheet();
+      }
+    });
+
+    document.getElementById('add-form').addEventListener('submit', async e => {
+      e.preventDefault();
+      const name = document.getElementById('new-item-name').value.trim();
+      const storeSel = document.getElementById('new-item-store').value;
+      const store = storeSel === '__custom__'
+        ? document.getElementById('new-item-store-custom').value.trim()
+        : storeSel;
+      const toBuy = document.getElementById('new-item-tobuy').checked;
+      if (!name || !store) return;
+
+      const btn = document.getElementById('btn-submit-add');
+      btn.disabled = true;
+      btn.textContent = '登録中...';
+
+      try {
+        const res = await callGasPost({ action: 'add', name, store, toBuy });
+        if (res && res.ok) {
+          state.items = res.items || [];
+          document.getElementById('new-item-name').value = '';
+          document.getElementById('new-item-store-custom').value = '';
+          document.getElementById('new-item-store-custom').classList.add('hidden');
+          checkDuplicate();
+          renderAll();
+          showToast(`「${name}」をシートに登録しました`);
+        } else {
+          showToast((res && res.error) || '登録に失敗しました');
+        }
+      } catch (err) {
+        showToast('エラー: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '登録する';
+      }
+    });
+
+    function closeEditModal() {
+      document.getElementById('edit-modal').classList.add('hidden');
+    }
+    document.getElementById('btn-close-edit').addEventListener('click', closeEditModal);
+    document.getElementById('btn-cancel-edit').addEventListener('click', closeEditModal);
+
+    document.getElementById('edit-form').addEventListener('submit', async e => {
+      e.preventDefault();
+      const row = Number(document.getElementById('edit-item-row').value);
+      const name = document.getElementById('edit-item-name').value.trim();
+      const store = document.getElementById('edit-item-store').value;
+      if (!name || !store) return;
+
+      try {
+        const res = await callGasPost({ action: 'update', row, name, store });
+        if (res && res.ok) {
+          state.items = res.items || [];
+          closeEditModal();
+          renderAll();
+          showToast('シートを更新しました');
+        }
+      } catch (err) {
+        showToast('更新エラー: ' + err.message);
+      }
+    });
+
+    document.getElementById('btn-delete-item').addEventListener('click', async () => {
+      const row = Number(document.getElementById('edit-item-row').value);
+      try {
+        const res = await callGasPost({ action: 'delete', row });
+        if (res && res.ok) {
+          state.items = res.items || [];
+          closeEditModal();
+          renderAll();
+          showToast('シートから削除しました');
+        }
+      } catch (err) {
+        showToast('削除エラー: ' + err.message);
+      }
+    });
+
+    // Settings Modal
+    document.getElementById('btn-settings').addEventListener('click', () => {
+      document.getElementById('gas-url-input').value = getGasUrl();
+      document.getElementById('settings-modal').classList.remove('hidden');
+    });
+    function closeSettings() {
+      document.getElementById('settings-modal').classList.add('hidden');
+    }
+    document.getElementById('btn-close-settings').addEventListener('click', closeSettings);
+    document.getElementById('btn-cancel-settings').addEventListener('click', closeSettings);
+    document.getElementById('settings-form').addEventListener('submit', e => {
+      e.preventDefault();
+      const url = document.getElementById('gas-url-input').value.trim();
+      if (!url) return;
+      saveGasUrl(url);
+      closeSettings();
+      fetchFromSheet();
+      showToast('連携URLを更新しました');
+    });
+
+    // Init
+    fetchFromSheet();
+  </script>
+</body>
+</html>
